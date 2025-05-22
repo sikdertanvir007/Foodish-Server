@@ -29,12 +29,30 @@ async function run() {
   try {
     // Connect the client to the server	(optional starting in v4.7)
     await client.connect();
+
+const recipeCollection = client.db('foodish_server').collection('recipes');
+
+app.get('/recipes',async(req,res)=>{
+     try {
+    const result = await recipeCollection
+      .find()
+      .sort({ likeCount: -1 }) // Sort by likeCount descending
+      .limit(6) // Limit to top 6 recipes
+      .toArray();
+    res.send(result);
+  } catch (err) {
+    console.error("Failed to fetch top recipes:", err);
+    res.status(500).send({ error: "Internal Server Error" });
+  }
+})
+
+
     // Send a ping to confirm a successful connection
     await client.db("admin").command({ ping: 1 });
     console.log("Pinged your deployment. You successfully connected to MongoDB!");
   } finally {
     // Ensures that the client will close when you finish/error
-    await client.close();
+    //await client.close();
   }
 }
 run().catch(console.dir);
