@@ -32,19 +32,41 @@ async function run() {
 
 const recipeCollection = client.db('foodish_server').collection('recipes');
 
-app.get('/recipes',async(req,res)=>{
-     try {
+app.post('/recipes', async(req,res) =>{
+  const newRecipe = {
+    ...req.body,
+    likeCount: parseInt(req.body.likeCount) || 0
+  };
+  const result = await recipeCollection.insertOne(newRecipe);
+  res.send(result);
+});
+
+// All Recipes
+app.get('/recipes', async (req, res) => {
+  try {
+    const result = await recipeCollection.find().toArray();
+    res.send(result);
+  } catch (err) {
+    console.error("Failed to fetch recipes:", err);
+    res.status(500).send({ error: "Internal Server Error" });
+  }
+});
+
+// Top Recipes
+app.get('/recipes/top', async (req, res) => {
+  try {
     const result = await recipeCollection
       .find()
-      .sort({ likeCount: -1 }) // Sort by likeCount descending
-      .limit(6) // Limit to top 6 recipes
+      .sort({ likeCount: -1 })
+      .limit(6)
       .toArray();
     res.send(result);
   } catch (err) {
     console.error("Failed to fetch top recipes:", err);
     res.status(500).send({ error: "Internal Server Error" });
   }
-})
+});
+
 
 
     // Send a ping to confirm a successful connection
