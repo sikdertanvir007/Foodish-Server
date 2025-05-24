@@ -2,21 +2,17 @@ const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
 const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
+
 const app = express();
 const port = process.env.PORT || 3000;
 
-
+// Middlewares
 app.use(cors());
 app.use(express.json());
 
-
-
-
-
-
+// MongoDB URI and Client
 const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.c0uxcug.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0`;
 
-// Create a MongoClient with a MongoClientOptions object to set the Stable API version
 const client = new MongoClient(uri, {
   serverApi: {
     version: ServerApiVersion.v1,
@@ -27,104 +23,128 @@ const client = new MongoClient(uri, {
 
 async function run() {
   try {
-    // Connect the client to the server	(optional starting in v4.7)
     await client.connect();
 
-const recipeCollection = client.db('foodish_server').collection('recipes');
-const usersCollection = client.db('foodish_server').collection('users');
+    const db = client.db('foodish_server');
+    const recipeCollection = db.collection('recipes');
+    const usersCollection = db.collection('users');
 
-app.post('/recipes', async(req,res) =>{
-  const newRecipe = {
-    ...req.body,
-    likeCount: parseInt(req.body.likeCount) || 0
-  };
-  const result = await recipeCollection.insertOne(newRecipe);
-  res.send(result);
-});
+    // POST: Add a new recipe
+    app.post('/recipes', async (req, res) => {
+      try {
+        const newRecipe = {
+          ...req.body,
+          likeCount: parseInt(req.body.likeCount) || 0
+        };
+        const result = await recipeCollection.insertOne(newRecipe);
+        res.status(201).send(result);
+      } catch (err) {
+        console.error('Error inserting recipe:', err);
+        res.status(500).send({ error: 'Failed to insert recipe' });
+      }
+    });
 
-// All Recipes
-app.get('/recipes', async (req, res) => {
-  try {
-    const result = await recipeCollection.find().toArray();
-    res.send(result);
-  } catch (err) {
-    console.error("Failed to fetch recipes:", err);
-    res.status(500).send({ error: "Internal Server Error" });
-  }
-});
+    // GET: All Recipes
+    app.get('/recipes', async (req, res) => {
+      try {
+        const result = await recipeCollection.find().toArray();
+        res.send(result);
+      } catch (err) {
+        console.error('Failed to fetch recipes:', err);
+        res.status(500).send({ error: 'Internal Server Error' });
+      }
+    });
 
+    // GET: Top Recipes
+    app.get('/recipes/top', async (req, res) => {
+      try {
+        const result = await recipeCollection.find().sort({ likeCount: -1 }).limit(6).toArray();
+        res.send(result);
+      } catch (err) {
+        console.error('Failed to fetch top recipes:', err);
+        res.status(500).send({ error: 'Internal Server Error' });
+      }
+    });
 
+    // GET: Single Recipe by ID
+    app.get('/recipes/:id', async (req, res) => {
+      try {
+        const id = req.params.id;
+        const recipe = await recipeCollection.findOne({ _id: new ObjectId(id) });
 
-// Top Recipes
-app.get('/recipes/top', async (req, res) => {
-  try {
-    const result = await recipeCollection
-      .find()
-      .sort({ likeCount: -1 })
-      .limit(6)
-      .toArray();
-    res.send(result);
-  } catch (err) {
-    console.error("Failed to fetch top recipes:", err);
-    res.status(500).send({ error: "Internal Server Error" });
-  }
-});
+        if (!recipe) {
+          return res.status(404).send({ message: 'Recipe not found' });
+        }
 
+        res.send(recipe);
+      } catch (err) {
+        console.error('Failed to fetch recipe:', err);
+        res.status(500).send({ error: 'Invalid ID or Server Error' });
+      }
+    });
 
+    // PATCH: Like a Recipe
+    app.patch('/recipes/like/:id', async (req, res) => {
+      try {
+        const id = req.params.id;
+        const result = await recipeCollection.updateOne(
+          { _id: new ObjectId(id) },
+          { $inc: { likeCount: 1 } }
+        );
+        res.send(result);
+      } catch (err) {
+        console.error('Failed to like recipe:', err);
+        res.status(500).send({ error: 'Server Error' });
+      }
+    });
 
-app.get('/recipes/:id',async(req,res)=>{
-  const id =req.params.id;
-  const query ={_id: new ObjectId(id)}
-  const result = await recipeCollection.findOne(query);
-  res.send(result);
-});
+    // GET: All Users
+    app.get('/users', async (req, res) => {
+      try {
+        const result = await usersCollection.find().toArray();
+        res.send(result);
+      } catch (err) {
+        console.error('Failed to fetch users:', err);
+        res.status(500).send({ error: 'Internal Server Error' });
+      }
+    });
 
-//User related API
-app.get('/users',async(req,res)=>{
-  const result = await usersCollection.find().toArray();
-  res.send(result);
-})
+    // POST: Register a User
+    app.post('/users', async (req, res) => {
+      const { name, email, photo } = req.body;
 
+      try {
+        const existingUser = await usersCollection.findOne({ email });
 
+        if (existingUser) {
+          return res.status(409).send({ message: 'User already exists' });
+        }
 
+        const result = await usersCollection.insertOne({ name, email, photo });
+        res.status(201).send(result);
+      } catch (err) {
+        console.error('Error inserting user:', err);
+        res.status(500).send({ message: 'Internal Server Error' });
+      }
+    });
 
-app.post('/users', async (req, res) => {
-  const { name, email, photo } = req.body;
-
-  try {
-    // Check if the user with this email already exists
-    const existingUser = await usersCollection.findOne({ email });
-
-    if (existingUser) {
-      return res.status(409).send({ message: "User already exists" });
-    }
-
-    // If not exists, insert the new user
-    const result = await usersCollection.insertOne({ name, email, photo });
-    res.status(201).send(result);
-  } catch (err) {
-    console.error("Error inserting user:", err);
-    res.status(500).send({ message: "Internal Server Error" });
-  }
-});
-
-
-    // Send a ping to confirm a successful connection
+    // Confirm connection
     await client.db("admin").command({ ping: 1 });
-    console.log("Pinged your deployment. You successfully connected to MongoDB!");
-  } finally {
-    // Ensures that the client will close when you finish/error
-    //await client.close();
+    console.log(" Connected to MongoDB!");
+
+  } catch (err) {
+    console.error(" MongoDB connection failed:", err);
   }
 }
+
 run().catch(console.dir);
 
 
-app.get('/',(req,res) =>{
-    res.send('foodish server is cooking.')
-})
+app.get('/', (req, res) => {
+  res.send(' foodish server is cooking.');
+});
 
 
-app.listen(port,() =>{
-    console.log(`foodish server is running on port ${port}`)
-})
+app.listen(port, () => {
+  console.log(` foodish server is running on port ${port}`);
+});
