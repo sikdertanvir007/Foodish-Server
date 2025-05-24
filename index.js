@@ -1,7 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
-const { MongoClient, ServerApiVersion } = require('mongodb');
+const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 const app = express();
 const port = process.env.PORT || 3000;
 
@@ -31,6 +31,7 @@ async function run() {
     await client.connect();
 
 const recipeCollection = client.db('foodish_server').collection('recipes');
+const usersCollection = client.db('foodish_server').collection('users');
 
 app.post('/recipes', async(req,res) =>{
   const newRecipe = {
@@ -52,6 +53,8 @@ app.get('/recipes', async (req, res) => {
   }
 });
 
+
+
 // Top Recipes
 app.get('/recipes/top', async (req, res) => {
   try {
@@ -67,6 +70,43 @@ app.get('/recipes/top', async (req, res) => {
   }
 });
 
+
+
+app.get('/recipes/:id',async(req,res)=>{
+  const id =req.params.id;
+  const query ={_id: new ObjectId(id)}
+  const result = await recipeCollection.findOne(query);
+  res.send(result);
+});
+
+//User related API
+app.get('/users',async(req,res)=>{
+  const result = await usersCollection.find().toArray();
+  res.send(result);
+})
+
+
+
+
+app.post('/users', async (req, res) => {
+  const { name, email, photo } = req.body;
+
+  try {
+    // Check if the user with this email already exists
+    const existingUser = await usersCollection.findOne({ email });
+
+    if (existingUser) {
+      return res.status(409).send({ message: "User already exists" });
+    }
+
+    // If not exists, insert the new user
+    const result = await usersCollection.insertOne({ name, email, photo });
+    res.status(201).send(result);
+  } catch (err) {
+    console.error("Error inserting user:", err);
+    res.status(500).send({ message: "Internal Server Error" });
+  }
+});
 
 
     // Send a ping to confirm a successful connection
