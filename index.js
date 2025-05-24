@@ -199,5 +199,5 @@ app.get('/', (req, res) => {
 });
 
 app.listen(port, () => {
-  console.log(` foodish server is running on port ${port}`);
+  console.log(`Wow! foodish server is running on port ${port}`);
 });
