@@ -55,6 +55,60 @@ async function run() {
       }
     });
 
+    // ✅ NEW: Get recipes by user email
+    app.get('/recipes/user', async (req, res) => {
+      try {
+        const email = req.query.email;
+        if (!email) return res.status(400).send({ error: "Missing user email" });
+
+        const result = await recipeCollection.find({ userEmail: email }).toArray();
+        res.send(result);
+      } catch (err) {
+        console.error('Failed to fetch user recipes:', err);
+        res.status(500).send({ error: 'Internal Server Error' });
+      }
+    });
+
+    // ✅ NEW: Update a recipe
+    app.put('/recipes/:id', async (req, res) => {
+      try {
+        const id = req.params.id;
+        const updatedRecipe = req.body;
+
+        const result = await recipeCollection.updateOne(
+          { _id: new ObjectId(id) },
+          { $set: updatedRecipe }
+        );
+
+        if (result.modifiedCount === 0) {
+          return res.status(404).send({ message: 'Recipe not found or unchanged' });
+        }
+
+        res.send(result);
+      } catch (err) {
+        console.error('Failed to update recipe:', err);
+        res.status(500).send({ error: 'Internal Server Error' });
+      }
+    });
+
+    // ✅ NEW: Delete a recipe
+    app.delete('/recipes/:id', async (req, res) => {
+      try {
+        const id = req.params.id;
+
+        const result = await recipeCollection.deleteOne({ _id: new ObjectId(id) });
+
+        if (result.deletedCount === 0) {
+          return res.status(404).send({ message: 'Recipe not found' });
+        }
+
+        res.send(result);
+      } catch (err) {
+        console.error('Failed to delete recipe:', err);
+        res.status(500).send({ error: 'Internal Server Error' });
+      }
+    });
+
     // GET: Top Recipes
     app.get('/recipes/top', async (req, res) => {
       try {
@@ -139,11 +193,10 @@ async function run() {
 
 run().catch(console.dir);
 
-
+// Root Endpoint
 app.get('/', (req, res) => {
-  res.send(' foodish server is cooking.');
+  res.send('foodish server is cooking.');
 });
-
 
 app.listen(port, () => {
   console.log(` foodish server is running on port ${port}`);
